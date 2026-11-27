@@ -180,6 +180,35 @@ class ASP_Product_Item {
 		return $this->quantity;
 	}
 
+	/**
+	 * Returns the quantity of an order from the quantity the browser sent.
+	 *
+	 * When the product doesn't let the buyer change the quantity, it is always the product's quantity (the sent value is ignored).
+	 * When it does, the sent quantity must be a whole number of 1 or more; no quantity sent means the product's quantity.
+	 *
+	 * @param mixed $buyer_quantity The quantity sent by the browser (a string, or empty).
+	 *
+	 * @return int|false The quantity, or false when the sent quantity isn't valid.
+	 */
+	public function get_order_quantity( $buyer_quantity ) {
+		$product_quantity = get_post_meta( $this->post_id, 'asp_product_quantity', true );
+		$product_quantity = ( is_numeric( $product_quantity ) && (int) $product_quantity >= 1 ) ? (int) $product_quantity : 1;
+
+		if ( empty( get_post_meta( $this->post_id, 'asp_product_custom_quantity', true ) ) ) {
+			return $product_quantity;
+		}
+
+		if ( null === $buyer_quantity || false === $buyer_quantity || '' === (string) $buyer_quantity ) {
+			return $product_quantity;
+		}
+
+		$buyer_quantity = (string) $buyer_quantity;
+		if ( ! preg_match( '/^\d+$/', $buyer_quantity ) || (int) $buyer_quantity < 1 ) {
+			return false;
+		}
+		return (int) $buyer_quantity;
+	}
+
 	public function get_coupon_discount_amount() {
 		$price           = $this->get_price();
 		$items_total     = $this->get_items_total();
@@ -273,6 +302,27 @@ class ASP_Product_Item {
 	public function get_type() {
 		$type = get_post_meta( $this->post_id, 'asp_product_type', true );
 		return $type;
+	}
+
+	/**
+	 * Returns the product type to use for the amount check before the payment (in the create PaymentIntent request).
+	 *
+	 * Products with no saved type (saved before the product type option, or created by the [accept_stripe_payment]
+	 * shortcode) get the type that the edit product page shows for them: 'one_time' when the product has a price
+	 * (or the variations make up the price), 'donation' when the buyer enters the amount.
+	 * Subscription products (with a plan ID) keep their saved type.
+	 *
+	 * @return string
+	 */
+	public function get_type_for_amount_check() {
+		$type = $this->get_type();
+		if ( ! empty( $type ) || ! empty( $this->get_meta( 'asp_sub_plan_id' ) ) ) {
+			return $type;
+		}
+		if ( empty( $this->get_meta( 'asp_product_price' ) ) && empty( $this->get_meta( 'asp_product_hide_amount_input' ) ) ) {
+			return 'donation';
+		}
+		return 'one_time';
 	}
 
 	public function apply_discount_to_amount( $amount, $in_cents = false ) {
@@ -791,8 +841,10 @@ class ASP_Product_Item {
 		$coupon_code = $custom_inputs['coupon_code'];
 		if ( !empty( $coupon_code ) ) {
 			// Get the coupon and evaluate it (if submitted).
-			if ( !$this->load_coupon( $coupon_code ) ) {
-				// Invalid coupon. The 'load_coupon' method will handle appending appropriate error message.
+			// Use the same check as the coupon check request and the payment processing, so that the product rules
+			// (coupons enabled for the product, the coupon's allowed products) are also checked before the payment.
+			if ( !$this->check_coupon( $coupon_code ) ) {
+				// Invalid coupon. The 'check_coupon' method will handle appending appropriate error message.
 				return false;
 			};
 		}
