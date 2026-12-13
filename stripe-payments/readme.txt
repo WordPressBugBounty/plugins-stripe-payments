@@ -5,7 +5,7 @@ Tags: stripe, stripe payments, stripe gateway, payment, payments, button, shortc
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.8
+Stable tag: 2.1.9
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -156,6 +156,14 @@ Yes, please visit Stripe Payments > Settings screen for options.
 None.
 
 == Changelog ==
+
+= 2.1.9 =
+- Improved the checks of the payment data for products with variations: each variation option is counted once, a dropdown or radio group accepts only one option, and an option that doesn't exist is rejected.
+- The amount sent with the payment for products without a set price can't be negative.
+- A free order (100% coupon) is now checked against the whole order, including the chosen variations, and the order must cost something before the coupon.
+- Fixed: two variation groups with the same name used the first group's prices in the amount check before the payment.
+- The payment popup no longer contains the product's download link or the variations' download links. The link is only given after the payment.
+- The payment popup of a product that isn't published yet (draft, pending review or scheduled) is only available to users who can edit the product.
 
 = 2.1.8 =
 - The download link of an order now always comes from the product, never from the submitted payment form, and the link is escaped on the checkout result page and in the [asp_show_my_transactions] shortcode.
